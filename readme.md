@@ -1,37 +1,82 @@
-# Super deduper
+# Super Deduper
 
-Commands are described under package.json/scripts section. 
-They can be run using:  `npm run commandName` or by running 
-the defined command directly if npm is not available.
+A MarkLogic document deduplication tool that automatically identifies and merges duplicate documents.
 
-Variables for your environment should be updated under 
-`config/variables.sh`
+## What It Does
 
-## Pre-requisites:
+Super Deduper processes your MarkLogic database to find documents with identical content and consolidate them:
 
-- Ensure java is available in client environment
-- Download CoRB jars and place under `vendor/` folder
-- VM should have sufficient RAM to process many documents at once (e.g. 16 -> 32GB)
-- VM should have sufficient disk space to store URI lists for batched processing (e.g. 30GB)
+1. **Identify** - Calculates content hashes to find duplicates
+2. **Gather** - Groups duplicates and plans the merge
+3. **Relink** - Consolidates duplicates (keeps oldest, removes others)
+4. **Cleanup** - Removes temporary processing tags
 
-## Build:
+## Quick Start
 
-Pre-compile scripts using:
+### Prerequisites
 
-`npm run build`
+- Java 8+ on the client machine
+- CoRB JAR files in a `vendor/` folder:
+  - `marklogic-xcc-10.0.7.jar`
+  - `marklogic-corb-2.5.2.jar`
 
-This will build required artefacts under the `dist/` folder
+### Configuration
 
-## Install:
+Edit `config/variables.sh`:
 
-Install `/$BASE_LOCATION/dedupe` folder in your MarkLogic server application.
+```bash
+export SD_HOST=localhost      # MarkLogic host
+export SD_PORT=9000           # XCC port
+export SD_USER=admin          # Username
+export SD_PASS=admin          # Password
+export SD_ENTITY_LIST=MyEnt   # Entity types to process
+```
 
-## Use:
+Create `config/variable_overrides.sh` for environment-specific settings (optional).
 
-From a linux vm with JAVA installed, run:
+### Run
 
-`npm run dedupe`
+```bash
+# Build the distribution
+npm run build
 
-## Notes:
+# Deploy to MarkLogic
+npm run deploy
 
-An even faster approach would be to create temporary range index during processing to order the docs
+# Run deduplication
+npm start
+```
+
+## Options
+
+Skip specific steps if needed:
+
+```bash
+cd _dist && bash dedupe.sh --skip-identify --skip-cleanup
+```
+
+Or limit processing:
+
+```bash
+bash dedupe.sh --limit-merge 10
+```
+
+## Testing
+
+Load test data:
+
+```bash
+npm run test:setup
+```
+
+## How It Works
+
+Documents are hashed based on their `instance` element (JSON or XML). Duplicates are merged by keeping the oldest document and removing redundant copies. Supports temporal collections for time-series data.
+
+## Performance
+
+- Processes documents in configurable batches
+- Requires 16-32GB RAM for large datasets
+- Uses 30GB+ disk space for processing files
+- Logs progress to `/tmp/sd_job_data/log.txt`
+
